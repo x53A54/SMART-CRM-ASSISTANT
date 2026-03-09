@@ -4,7 +4,9 @@ const express = require("express");
 const mongoose = require("mongoose");
 const multer = require("multer");
 const csvParser = require("csv-parser");
+const XLSX = require("xlsx");
 const { Readable } = require("stream");
+const path = require("path");
 
 const Lead = require("../models/Lead");
 const User = require("../models/User");
@@ -38,10 +40,93 @@ const parseCsvRows = buffer =>
       .on("error", reject);
   });
 
+const parseExcelRows = buffer => {
+  const workbook = XLSX.read(buffer, { type: "buffer" });
+  const firstSheetName = workbook.SheetNames[0];
+
+  if (!firstSheetName) {
+    return [];
+  }
+
+  return XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], {
+    defval: "",
+    raw: false
+  });
+};
+
+const isCsvUpload = file => {
+  const extension = path.extname(file.originalname || "").toLowerCase();
+  return file.mimetype === "text/csv" || extension === ".csv";
+};
+
+const isExcelUpload = file => {
+  const extension = path.extname(file.originalname || "").toLowerCase();
+
+  return (
+    file.mimetype ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    file.mimetype === "application/vnd.ms-excel" ||
+    extension === ".xlsx" ||
+    extension === ".xls"
+  );
+};
+
 const normalizeCell = value =>
   typeof value === "string" ? value.trim() : "";
 
 const normalizeEmail = value => normalizeCell(value).toLowerCase();
+
+const normalizeHeaderKey = key =>
+  String(key || "")
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+
+const getRowValue = (row, aliases) => {
+  const normalizedEntries = Object.entries(row || {}).map(([key, value]) => [
+    normalizeHeaderKey(key),
+    value
+  ]);
+
+  for (const alias of aliases) {
+    const match = normalizedEntries.find(([key]) => key === alias);
+
+    if (match) {
+      return match[1];
+    }
+  }
+
+  return "";
+};
+
+const normalizeImportedRow = row => ({
+  name: getRowValue(row, ["name", "fullname", "leadname"]),
+  email: getRowValue(row, ["email", "emailaddress", "mail"]),
+  phone: getRowValue(row, ["phone", "phonenumber", "mobile", "mobilenumber"]),
+  status: getRowValue(row, ["status", "leadstatus"]),
+  priority: getRowValue(row, ["priority", "leadpriority"]),
+  value: getRowValue(row, ["value", "amount", "leadvalue"]),
+  followUpDate: getRowValue(row, [
+    "followupdate",
+    "followup",
+    "nextfollowupdate"
+  ]),
+  assignedTo: getRowValue(row, ["assignedto", "owner", "ownerid"]),
+  executiveId: getRowValue(row, ["executiveid", "executive", "userid"])
+});
+
+const resolveAssignedUserId = (row, req) => {
+  const rowAssignedTo = normalizeCell(row.assignedTo);
+  const rowExecutiveId = normalizeCell(row.executiveId);
+  const requestAssignedTo = normalizeCell(req.body.assignedTo);
+
+  if (req.user.role === "executive") {
+    return req.user.id;
+  }
+
+  return rowExecutiveId || rowAssignedTo || requestAssignedTo || req.user.id;
+};
 
 /*
 CREATE LEAD
@@ -115,7 +200,7 @@ router.post(
         return res.status(400).json({
           imported: 0,
           skipped: 0,
-          errors: ["CSV file is required"]
+          errors: ["CSV or Excel file is required"]
         });
       }
 
@@ -130,7 +215,19 @@ router.post(
         });
       }
 
-      const rows = await parseCsvRows(req.file.buffer);
+      let rows;
+
+      if (isCsvUpload(req.file)) {
+        rows = await parseCsvRows(req.file.buffer);
+      } else if (isExcelUpload(req.file)) {
+        rows = parseExcelRows(req.file.buffer);
+      } else {
+        return res.status(400).json({
+          imported: 0,
+          skipped: 0,
+          errors: ["Only CSV, XLSX, and XLS files are supported"]
+        });
+      }
 
       if (!rows.length) {
         return res.json({
@@ -145,12 +242,10 @@ router.post(
       const errors = [];
       let skipped = 0;
 
+      const normalizedRows = rows.map(normalizeImportedRow);
+
       const uniqueEmails = [
-        ...new Set(
-          rows
-            .map(row => normalizeEmail(row.email))
-            .filter(Boolean)
-        )
+        ...new Set(normalizedRows.map(row => normalizeEmail(row.email)).filter(Boolean))
       ];
 
       const existingLeads = await Lead.find({
@@ -164,31 +259,36 @@ router.post(
           .filter(Boolean)
       );
 
-      for (const row of rows) {
-        const name = normalizeCell(row.name);
-        const email = normalizeEmail(row.email);
-        const phone = normalizeCell(row.phone);
-        const status = normalizeCell(row.status);
-        const priority = normalizeCell(row.priority);
-        const followUpDate = normalizeCell(row.followUpDate);
-        const parsedValue = Number(normalizeCell(row.value));
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index];
+        const normalizedRow = normalizedRows[index];
+        const name = normalizeCell(normalizedRow.name);
+        const email = normalizeEmail(normalizedRow.email);
+        const phone = normalizeCell(normalizedRow.phone);
+        const status = normalizeCell(normalizedRow.status).toLowerCase();
+        const priority = normalizeCell(normalizedRow.priority).toLowerCase();
+        const followUpDate = normalizeCell(normalizedRow.followUpDate);
+        const parsedValue = Number(normalizeCell(normalizedRow.value));
         const parsedFollowUpDate = followUpDate ? new Date(followUpDate) : null;
 
         if (!name) {
           skipped += 1;
           errors.push("missing name");
+          console.log("Skipping row:", row, "Reason:", "missing name");
           continue;
         }
 
         if (!EMAIL_REGEX.test(email)) {
           skipped += 1;
           errors.push(`invalid email ${email || "(empty)"}`);
+          console.log("Skipping row:", row, "Reason:", `invalid email ${email || "(empty)"}`);
           continue;
         }
 
         if (rowEmails.has(email) || existingEmailSet.has(email)) {
           skipped += 1;
           errors.push(`duplicate email ${email}`);
+          console.log("Skipping row:", row, "Reason:", `duplicate email ${email}`);
           continue;
         }
 
@@ -206,15 +306,14 @@ router.post(
             !Number.isNaN(parsedFollowUpDate.getTime())
               ? parsedFollowUpDate
               : null,
-          assignedTo:
-            req.user.role === "executive"
-              ? req.user.id
-              : req.body.assignedTo || null,
+          assignedTo: resolveAssignedUserId(normalizedRow, req),
           companyId: userCompanyId,
           activities: [
             {
               type: "system",
-              content: "Lead imported via CSV",
+              content: isExcelUpload(req.file)
+                ? "Lead imported via Excel"
+                : "Lead imported via CSV",
               user: req.user.name || "System"
             }
           ]
@@ -278,6 +377,138 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 
     res.json(leads);
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+
+});
+
+router.get("/stats", authMiddleware, async (req, res) => {
+
+  try {
+
+    const currentUser = await User.findById(req.user.id).select("companyId");
+    const userCompanyId = currentUser ? currentUser.companyId : undefined;
+
+    if (!userCompanyId) {
+      return res.status(400).json({ message: "User is not linked to a company" });
+    }
+
+    const [summary] = await Lead.aggregate([
+      {
+        $match: {
+          companyId: userCompanyId
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalLeads: { $sum: 1 },
+          wonLeads: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "closed_won"] }, 1, 0]
+            }
+          },
+          lostLeads: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "closed_lost"] }, 1, 0]
+            }
+          },
+          newCount: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "new"] }, 1, 0]
+            }
+          },
+          contactedCount: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "contacted"] }, 1, 0]
+            }
+          },
+          qualifiedCount: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "qualified"] }, 1, 0]
+            }
+          },
+          proposalCount: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "proposal"] }, 1, 0]
+            }
+          }
+        }
+      }
+    ]);
+
+    const executivePerformance = await Lead.aggregate([
+      {
+        $match: {
+          companyId: userCompanyId,
+          assignedTo: { $ne: null }
+        }
+      },
+      {
+        $group: {
+          _id: "$assignedTo",
+          won: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "closed_won"] }, 1, 0]
+            }
+          },
+          lost: {
+            $sum: {
+              $cond: [{ $eq: ["$stage", "closed_lost"] }, 1, 0]
+            }
+          },
+          active: {
+            $sum: {
+              $cond: [
+                {
+                  $in: ["$stage", ["new", "contacted", "qualified", "proposal"]]
+                },
+                1,
+                0
+              ]
+            }
+          }
+        }
+      },
+      {
+        $lookup: {
+          from: "users",
+          localField: "_id",
+          foreignField: "_id",
+          as: "user"
+        }
+      },
+      {
+        $unwind: {
+          path: "$user",
+          preserveNullAndEmptyArrays: true
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          name: { $ifNull: ["$user.name", "Unknown"] },
+          won: 1,
+          lost: 1,
+          active: 1
+        }
+      }
+    ]);
+
+    res.json({
+      totalLeads: summary?.totalLeads || 0,
+      wonLeads: summary?.wonLeads || 0,
+      lostLeads: summary?.lostLeads || 0,
+      pipeline: {
+        new: summary?.newCount || 0,
+        contacted: summary?.contactedCount || 0,
+        qualified: summary?.qualifiedCount || 0,
+        proposal: summary?.proposalCount || 0
+      },
+      executivePerformance
+    });
 
   } catch (error) {
     res.status(500).json({ error: error.message });

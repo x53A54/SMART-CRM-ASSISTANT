@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import DashboardOverview from "./components/DashboardOverview";
 import LeadsPage from "./components/LeadsPage";
 import TaskList from "./components/TaskList";
+import AnalyticsPage from "./components/AnalyticsPage";
 
 import LeadDetailPanel from "./components/LeadDetailPanel";
 import AuthScreen from "./components/AuthScreen";
@@ -417,6 +418,14 @@ role={userRole}
 onCompleteTask={handleCompleteTask}
 />
 
+)}
+
+
+
+{/* ANALYTICS */}
+
+{activeTab==="analytics" && userRole===UserRole.ADMIN && (
+<AnalyticsPage />
 )}
 
 

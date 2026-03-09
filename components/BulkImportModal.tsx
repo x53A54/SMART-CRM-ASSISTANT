@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import * as XLSX from "xlsx";
 import { bulkUploadLeads } from "../intelligenceService";
 
 interface PreviewRow {
@@ -84,6 +85,52 @@ const parseCsvPreview = (csvText: string): PreviewRow[] => {
   });
 };
 
+const isCsvFile = (selectedFile: File) => {
+  const fileName = selectedFile.name.toLowerCase();
+  return selectedFile.type === "text/csv" || fileName.endsWith(".csv");
+};
+
+const isExcelFile = (selectedFile: File) => {
+  const fileName = selectedFile.name.toLowerCase();
+
+  return (
+    selectedFile.type ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    selectedFile.type === "application/vnd.ms-excel" ||
+    fileName.endsWith(".xlsx") ||
+    fileName.endsWith(".xls")
+  );
+};
+
+const validateHeaders = (headers: string[]) =>
+  expectedHeaders.every(header => headers.includes(header));
+
+const normalizePreviewRow = (row: Record<string, unknown>): PreviewRow =>
+  expectedHeaders.reduce((normalizedRow, header) => {
+    const value = row[header];
+    normalizedRow[header as keyof PreviewRow] =
+      value === undefined || value === null ? "" : String(value).trim();
+    return normalizedRow;
+  }, {} as PreviewRow);
+
+const parseExcelPreview = async (selectedFile: File): Promise<PreviewRow[]> => {
+  const buffer = await selectedFile.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: "array" });
+  const firstSheetName = workbook.SheetNames[0];
+
+  if (!firstSheetName) {
+    return [];
+  }
+
+  const sheet = workbook.Sheets[firstSheetName];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: "",
+    raw: false
+  });
+
+  return rows.slice(0, 5).map(normalizePreviewRow);
+};
+
 const BulkImportModal: React.FC<Props> = ({ onClose, onImportSuccess }) => {
   const role = localStorage.getItem("role");
   const [file, setFile] = useState<File | null>(null);
@@ -107,34 +154,59 @@ const BulkImportModal: React.FC<Props> = ({ onClose, onImportSuccess }) => {
       return;
     }
 
-    if (!selectedFile.name.toLowerCase().endsWith(".csv")) {
-      setError("Only CSV files are supported right now.");
-      return;
-    }
-
     try {
-      const text = await selectedFile.text();
-      const headers = parseCsvLine(
-        text
-          .split(/\r?\n/)
-          .find(line => line.trim()) || ""
-      );
-
-      const hasRequiredHeaders = expectedHeaders.every(header =>
-        headers.includes(header)
-      );
-
-      if (!hasRequiredHeaders) {
-        setError(
-          "CSV headers must be: name,email,phone,status,priority,value,followUpDate"
+      if (isCsvFile(selectedFile)) {
+        const text = await selectedFile.text();
+        const headers = parseCsvLine(
+          text
+            .split(/\r?\n/)
+            .find(line => line.trim()) || ""
         );
+
+        if (!validateHeaders(headers)) {
+          setError(
+            "File headers must be: name,email,phone,status,priority,value,followUpDate"
+          );
+          return;
+        }
+
+        setPreviewRows(parseCsvPreview(text));
         return;
       }
 
-      setPreviewRows(parseCsvPreview(text));
+      if (isExcelFile(selectedFile)) {
+        const buffer = await selectedFile.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: "array" });
+        const firstSheetName = workbook.SheetNames[0];
+
+        if (!firstSheetName) {
+          setError("The Excel file does not contain a worksheet.");
+          return;
+        }
+
+        const sheet = workbook.Sheets[firstSheetName];
+        const headers = XLSX.utils.sheet_to_json<string[]>(sheet, {
+          header: 1,
+          blankrows: false,
+          raw: false
+        })[0]
+          ?.map(value => String(value).trim()) || [];
+
+        if (!validateHeaders(headers)) {
+          setError(
+            "File headers must be: name,email,phone,status,priority,value,followUpDate"
+          );
+          return;
+        }
+
+        setPreviewRows(await parseExcelPreview(selectedFile));
+        return;
+      }
+
+      setError("Only CSV, XLSX, and XLS files are supported.");
     } catch (readError) {
       console.error(readError);
-      setError("Failed to read CSV file.");
+      setError("Failed to read import file.");
     }
   };
 
@@ -142,7 +214,7 @@ const BulkImportModal: React.FC<Props> = ({ onClose, onImportSuccess }) => {
     event.preventDefault();
 
     if (!file) {
-      setError("Select a CSV file first.");
+      setError("Select a CSV or Excel file first.");
       return;
     }
 
@@ -193,7 +265,7 @@ const BulkImportModal: React.FC<Props> = ({ onClose, onImportSuccess }) => {
             <input
               id="csvUpload"
               type="file"
-              accept=".csv"
+              accept=".csv,.xlsx,.xls"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -202,7 +274,7 @@ const BulkImportModal: React.FC<Props> = ({ onClose, onImportSuccess }) => {
               htmlFor="csvUpload"
               className="flex w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-gray-300 transition-all hover:border-[#06D001] hover:bg-[#06D001]/10"
             >
-              Choose CSV File
+              Choose CSV or Excel File
             </label>
 
             <p className="mt-2 text-sm text-gray-400">

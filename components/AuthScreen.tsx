@@ -135,7 +135,16 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
       <div className={`w-full z-10 ${isLogin ? "max-w-md" : "max-w-lg"}`}>
         {/* logo */}
         <div className="text-center mb-6">
-          <h1 className="text-5xl font-black mb-2 bg-gradient-to-r from-[#059212] via-[#06D001] to-[#9BEC00] bg-clip-text text-transparent italic tracking-tight">
+          <h1
+            className="text-5xl font-black mb-2 italic tracking-tight inline-block"
+            style={{
+              color: '#22c55e',
+              backgroundImage: 'linear-gradient(to right, #22c55e, #4ade80, #a3e635)',
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }}
+          >
             SMART CRM
           </h1>
           <p className="text-slate-500 uppercase text-xs tracking-widest font-bold">Assistant</p>

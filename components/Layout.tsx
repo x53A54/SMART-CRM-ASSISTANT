@@ -37,7 +37,16 @@ const Layout: React.FC<LayoutProps> = ({
       {/* Sidebar */}
       <aside className="w-64 glass border-r border-white/5 flex flex-col">
         <div className="p-6">
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-[#06D001] to-[#9BEC00] bg-clip-text text-transparent">
+          <h1
+            className="text-2xl font-bold"
+            style={{
+              color: '#22c55e',
+              backgroundImage: 'linear-gradient(to right, #22c55e, #4ade80, #a3e635)',
+              backgroundClip: 'text',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }}
+          >
             Smart CRM Assistant
           </h1>
           <p className="text-xs text-slate-500 mt-1 uppercase tracking-widest">
