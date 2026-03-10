@@ -27,9 +27,9 @@ export enum UserRole {
 }
 
 export enum TaskStatus {
-  PENDING = 'Pending',
-  COMPLETED = 'Completed',
-  OVERDUE = 'Overdue'
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  OVERDUE = 'overdue'
 }
 
 export interface Activity {
@@ -41,15 +41,24 @@ export interface Activity {
 }
 
 export interface Task {
+  _id?: string;
   id: string;
   leadId?: string;
   leadName?: string;
   title: string;
   description: string;
-  assignedTo: string;
+  assignedTo: string | { _id?: string; name?: string; email?: string };
   dueDate: string;
   status: TaskStatus;
   priority: LeadPriority;
+  companyId?: string;
+  createdAt?: string;
+}
+
+export interface ExecutiveOption {
+  _id: string;
+  name: string;
+  email: string;
 }
 
 export interface Lead {

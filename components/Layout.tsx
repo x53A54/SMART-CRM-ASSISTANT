@@ -1,5 +1,5 @@
 import React from "react";
-import { UserRole } from "../types";
+import { Task, UserRole } from "../types";
 import {
   IconDashboard,
   IconUsers,
@@ -7,6 +7,7 @@ import {
   IconArrowLeft,
   IconClipboardList
 } from "./Icons";
+import TaskNotifications from "./TaskNotifications";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -14,6 +15,8 @@ interface LayoutProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   onLogout: () => void;
+  notifications: Task[];
+  onDismissNotification: (id: string) => void;
 }
 
 const Layout: React.FC<LayoutProps> = ({
@@ -21,7 +24,9 @@ const Layout: React.FC<LayoutProps> = ({
   role,
   activeTab,
   setActiveTab,
-  onLogout
+  onLogout,
+  notifications,
+  onDismissNotification
 }) => {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: <IconDashboard />, roles: [UserRole.ADMIN, UserRole.EXECUTIVE] },
@@ -34,6 +39,11 @@ const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className="flex h-screen bg-[#0a0c10] overflow-hidden">
+      <TaskNotifications
+        notifications={notifications}
+        onDismiss={onDismissNotification}
+      />
+
       {/* Sidebar */}
       <aside className="w-64 glass border-r border-white/5 flex flex-col">
         <div className="p-6">

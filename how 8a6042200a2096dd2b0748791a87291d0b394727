@@ -1,0 +1,156 @@
+[33mcommit 8a6042200a2096dd2b0748791a87291d0b394727[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mintegrate-tasks[m[33m)[m
+Merge: f500677 d5275ce
+Author: ssmaheen-2007 <s.sidramaheen@gmail.com>
+Date:   Mon Mar 9 13:05:48 2026 +0530
+
+    Merge task module with CRM system
+
+[33mcommit f50067738535982c56156dd5a1c6214597d79f1a[m[33m ([m[1;32mmain[m[33m)[m
+Author: ssmaheen-2007 <s.sidramaheen@gmail.com>
+Date:   Mon Mar 9 12:06:40 2026 +0530
+
+    Save local progress before pulling tasks feature
+
+App.tsx
+BACKEND/.env
+BACKEND/package-lock.json
+BACKEND/package.json
+BACKEND/routes/lead.js
+components/AnalyticsPage.tsx
+components/AuthScreen.tsx
+components/BulkImportModal.tsx
+components/Layout.tsx
+index.html
+package-lock.json
+package.json
+
+[33mcommit 34f133637b90fd6066046f54f2b3e049291fd7b3[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Syeda Ameena Tashfeen <tsyedaamaina@gmail.com>
+Date:   Sun Mar 8 21:58:47 2026 +0530
+
+    update CRM features
+
+App.tsx
+BACKEND/models/Company.js
+BACKEND/models/Lead.js
+BACKEND/models/User.js
+BACKEND/package-lock.json
+BACKEND/package.json
+BACKEND/routes/auth.js
+BACKEND/routes/company.js
+BACKEND/routes/lead.js
+BACKEND/server.js
+components/AuthScreen.tsx
+components/BulkImportModal.tsx
+components/DashboardOverview.tsx
+components/ErrorBoundary.tsx
+components/LeadDetailPanel.tsx
+components/LeadsPage.tsx
+global.css
+index.tsx
+intelligenceService.ts
+types.ts
+
+[33mcommit d5275ceada69214280ba118f2f2163edd94f06e6[m[33m ([m[1;31mpartner/main[m[33m, [m[1;31mpartner/HEAD[m[33m)[m
+Author: Mahalaxmi <cherukurumahalaxmi@gmail.com>
+Date:   Sun Mar 8 01:30:17 2026 +0530
+
+    Complete Smart CRM task system and lead system
+
+App.tsx
+BACKEND/.env
+BACKEND/models/Task.js
+BACKEND/routes/lead.js
+BACKEND/routes/task.js
+BACKEND/server.js
+components/CreateLeadModal.tsx
+components/CreateTaskModal.tsx
+components/DashboardOverview.tsx
+components/Layout.tsx
+components/LeadsPage.tsx
+components/TaskList.tsx
+intelligenceService.ts
+
+[33mcommit e5becdbe523adf46c454dc42375b5589e20ee9bb[m
+Author: Syeda Ameena Tashfeen <tsyedaamaina@gmail.com>
+Date:   Fri Mar 6 08:33:43 2026 +0530
+
+    Update CRM UI and improvements
+
+App.tsx
+BACKEND/.env
+BACKEND/middleware/authMiddleware.js
+BACKEND/middleware/roleMiddleware.js
+BACKEND/models/Lead.js
+BACKEND/models/Task.js
+BACKEND/models/User.js
+BACKEND/package-lock.json
+BACKEND/package.json
+BACKEND/routes/auth.js
+BACKEND/routes/lead.js
+BACKEND/routes/task.js
+BACKEND/server.js
+components/AuthScreen.tsx
+components/CreateLeadModal.tsx
+components/DashboardOverview.tsx
+components/Layout.tsx
+components/LeadDetailPanel.tsx
+components/LeadsPage.tsx
+intelligenceService.ts
+types.ts
+
+[33mcommit 30af19eeabf1c2adce7dc1147d78d58b7b91bbf9[m
+Author: Syeda Ameena Tashfeen <tsyedaamaina@gmail.com>
+Date:   Wed Feb 18 19:52:07 2026 +0530
+
+    Moved UI files into components folder
+
+components/AuthScreen.tsx
+components/CreateLeadModal.tsx
+components/CreateTaskModal.tsx
+components/DashboardOverview.tsx
+components/Icons.tsx
+components/Layout.tsx
+components/LeadDetailPanel.tsx
+components/TaskList.tsx
+package-lock.json
+
+[33mcommit 79603ca33a06bac182389352f5bf0cedf53d348c[m
+Author: x53A54 <tsyedaamaina@gmail.com>
+Date:   Wed Feb 18 19:12:11 2026 +0530
+
+    components uploaded
+
+[33mcommit f5aa2ac7bd897a85fcbb8fd8ce04708d1ce30114[m
+Author: x53A54 <tsyedaamaina@gmail.com>
+Date:   Tue Feb 17 11:59:58 2026 +0530
+
+    all files uploaded
+
+AuthScreen.tsx
+CreateLeadModal.tsx
+CreateTaskModal.tsx
+DashboardOverview.tsx
+Icons.tsx
+Layout.tsx
+LeadDetailPanel.tsx
+TaskList.tsx
+
+[33mcommit 1819b071b0f3b1a239d1b47c65872df78735e5cb[m
+Author: x53A54 <tsyedaamaina@gmail.com>
+Date:   Tue Feb 17 08:48:57 2026 +0530
+
+    files uploades
+
+.gitignore
+App.tsx
+README.md
+index.html
+index.tsx
+intelligenceService.ts
+metadata.json
+mockData.ts
+package.json
+tsconfig.json
+types.ts
+vite.config.ts

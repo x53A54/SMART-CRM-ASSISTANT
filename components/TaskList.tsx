@@ -1,85 +1,184 @@
-
-import React from 'react';
-import { Task, TaskStatus, LeadPriority, UserRole } from '../types';
-import { IconCheckCircle, IconClock, IconAlert } from './Icons';
+import React from "react";
+import { LeadPriority, Task, TaskStatus, UserRole } from "../types";
 
 interface Props {
   tasks: Task[];
   role: UserRole;
+  userName: string;
+  onCreateTask: () => void;
   onCompleteTask: (id: string) => void;
 }
 
-const TaskList: React.FC<Props> = ({ tasks, role, onCompleteTask }) => {
-  const getPriorityColor = (priority: LeadPriority) => {
+const TaskList: React.FC<Props> = ({
+  tasks,
+  role,
+  userName,
+  onCreateTask,
+  onCompleteTask
+}) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const getAssignedName = (task: Task) =>
+    typeof task.assignedTo === "object"
+      ? task.assignedTo?.name || "Unknown"
+      : task.assignedTo || "Unknown";
+
+  const getTaskId = (task: Task) => task._id || task.id;
+  const getLeadName = (task: Task) => task.leadName || "Not linked";
+
+  const normalizeDate = (value: string) => {
+    const date = new Date(value);
+    date.setHours(0, 0, 0, 0);
+    return date;
+  };
+
+  const activeTasks = tasks.filter(task => task.status !== TaskStatus.COMPLETED);
+
+  const overdueTasks = activeTasks.filter(task => normalizeDate(task.dueDate) < today);
+  const todayTasks = activeTasks.filter(
+    task => normalizeDate(task.dueDate).getTime() === today.getTime()
+  );
+  const upcomingTasks = activeTasks.filter(task => normalizeDate(task.dueDate) > today);
+
+  const groupedTasks = [
+    { title: "Overdue", tasks: overdueTasks, overdue: true },
+    { title: "Today", tasks: todayTasks, overdue: false },
+    { title: "Upcoming", tasks: upcomingTasks, overdue: false }
+  ];
+
+  const priorityBadge = (priority: LeadPriority) => {
     switch (priority) {
-      case LeadPriority.URGENT: return 'text-red-400 bg-red-400/10';
-      case LeadPriority.HIGH: return 'text-orange-400 bg-orange-400/10';
-      case LeadPriority.MEDIUM: return 'text-[#9BEC00] bg-[#9BEC00]/10';
-      case LeadPriority.LOW: return 'text-slate-400 bg-slate-400/10';
-      default: return 'text-slate-400 bg-slate-400/10';
+      case LeadPriority.URGENT:
+        return "bg-red-500/15 text-red-300 border border-red-500/30";
+      case LeadPriority.HIGH:
+        return "bg-yellow-500/15 text-yellow-300 border border-yellow-500/30";
+      case LeadPriority.MEDIUM:
+        return "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      default:
+        return "bg-slate-500/15 text-slate-300 border border-slate-500/30";
     }
   };
 
-  const getStatusIcon = (status: TaskStatus) => {
-    switch (status) {
-      case TaskStatus.COMPLETED: return <IconCheckCircle className="text-emerald-400" />;
-      case TaskStatus.OVERDUE: return <IconAlert className="text-rose-400" />;
-      default: return <IconClock className="text-[#06D001]" />;
+  const cardBorder = (task: Task, isOverdue: boolean) => {
+    if (isOverdue) {
+      return "border-red-500/40";
     }
+
+    return task.priority === LeadPriority.URGENT
+      ? "border-red-500/30"
+      : "border-[#06D001]/20";
   };
 
   return (
-    <div className="space-y-4">
-      {tasks.length === 0 ? (
-        <div className="glass p-12 rounded-3xl text-center border-white/10">
-          <p className="text-slate-500">No tasks assigned. The team is caught up!</p>
+    <div className="space-y-8">
+      <div className="rounded-[2rem] border border-white/10 bg-white/5 p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+              Task Queue
+            </p>
+            <h3 className="mt-2 text-3xl font-black text-white">
+              Welcome back, {userName}
+            </h3>
+            <p className="mt-2 text-sm text-slate-400">
+              {role === UserRole.ADMIN
+                ? "Assign work across your team and keep every follow-up on schedule."
+                : "Stay on top of your assigned follow-ups, demos, and proposal tasks."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={onCreateTask}
+              className="rounded-xl bg-[#06D001] px-5 py-3 text-sm font-bold text-black"
+            >
+              Assign New Task
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {activeTasks.length === 0 ? (
+        <div className="rounded-[2rem] border border-white/10 bg-white/5 p-12 text-center">
+          <p className="text-lg font-semibold text-white">No active tasks right now.</p>
+          <p className="mt-2 text-sm text-slate-400">
+            New assignments will appear here once they are created.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {tasks.map((task) => (
-            <div key={task.id} className={`glass p-5 rounded-2xl flex items-center justify-between border-l-4 ${
-              task.status === TaskStatus.COMPLETED ? 'border-emerald-500/50 opacity-60' : 
-              task.status === TaskStatus.OVERDUE ? 'border-rose-500/50' : 'border-[#06D001]/50'
-            }`}>
-              <div className="flex items-start space-x-4">
-                <div className="mt-1">{getStatusIcon(task.status)}</div>
-                <div>
-                  <div className="flex items-center space-x-3">
-                    <h4 className={`font-bold ${task.status === TaskStatus.COMPLETED ? 'line-through text-slate-500' : 'text-slate-200'}`}>
-                      {task.title}
-                    </h4>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${getPriorityColor(task.priority)}`}>
-                      {task.priority}
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-400 mt-1">{task.description}</p>
-                  <div className="flex items-center space-x-4 mt-3">
-                    {task.leadName && (
-                      <span className="text-[10px] text-[#9BEC00] bg-[#9BEC00]/10 px-2 py-0.5 rounded uppercase font-bold tracking-widest">
-                        Lead: {task.leadName}
-                      </span>
-                    )}
-                    <span className="text-[10px] text-slate-500 uppercase tracking-widest">
-                      Assigned to: {task.assignedTo}
-                    </span>
-                    <span className={`text-[10px] uppercase tracking-widest ${task.status === TaskStatus.OVERDUE ? 'text-rose-400 font-bold' : 'text-slate-500'}`}>
-                      Due: {new Date(task.dueDate).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              
-              {task.status !== TaskStatus.COMPLETED && (
-                <button 
-                  onClick={() => onCompleteTask(task.id)}
-                  className="px-4 py-2 bg-[#06D001]/10 text-[#06D001] text-xs font-bold rounded-xl hover:bg-[#06D001] hover:text-white transition-all border border-[#06D001]/20"
-                >
-                  Complete
-                </button>
-              )}
+        groupedTasks.map(group => (
+          <section key={group.title} className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-bold text-white">{group.title}</h3>
+              <span className="text-xs uppercase tracking-[0.25em] text-slate-500">
+                {group.tasks.length} tasks
+              </span>
             </div>
-          ))}
-        </div>
+
+            {group.tasks.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-sm text-slate-500">
+                No tasks in this group.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                {group.tasks.map(task => (
+                  <article
+                    key={getTaskId(task)}
+                    className={`rounded-[1.75rem] border bg-[#0d1016] p-6 ${cardBorder(
+                      task,
+                      group.overdue
+                    )}`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h4 className="text-xl font-bold text-white">{task.title}</h4>
+                        <p className="mt-3 text-sm leading-6 text-slate-400">
+                          {task.description || "No description provided."}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] ${priorityBadge(
+                          task.priority
+                        )}`}
+                      >
+                        {task.priority}
+                      </span>
+                    </div>
+
+                    <div className="mt-6 space-y-2 text-xs uppercase tracking-[0.2em] text-slate-500">
+                      <p>
+                        Assigned To:{" "}
+                        <span className="text-slate-200">{getAssignedName(task)}</span>
+                      </p>
+                      <p>
+                        Lead: <span className="text-slate-200">{getLeadName(task)}</span>
+                      </p>
+                      <p className={group.overdue ? "text-red-300" : "text-slate-500"}>
+                        Due:{" "}
+                        <span className="text-slate-200">
+                          {new Date(task.dueDate).toLocaleDateString()}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        onClick={() => onCompleteTask(getTaskId(task))}
+                        className="rounded-xl border border-[#06D001]/30 bg-[#06D001]/10 px-4 py-2 text-sm font-bold text-[#b8f58b] transition hover:bg-[#06D001] hover:text-black"
+                      >
+                        Complete
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ))
       )}
     </div>
   );

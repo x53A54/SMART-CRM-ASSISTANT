@@ -112,7 +112,13 @@ export const getTasks = async (token: string) => {
     }
   });
 
-  return await res.json();
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message || data.error || "Failed to fetch tasks");
+  }
+
+  return data;
 };
 
 
@@ -187,7 +193,49 @@ export const createTask = async (token: string, task: any) => {
     body: JSON.stringify(task)
   });
 
-  return await res.json();
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message || data.error || "Failed to create task");
+  }
+
+  return data;
+};
+
+export const completeTask = async (token: string, id: string) => {
+
+  const res = await fetch(`${API}/tasks/${id}/complete`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message || data.error || "Failed to complete task");
+  }
+
+  return data;
+};
+
+export const getExecutives = async (token: string) => {
+
+  const res = await fetch(`${API}/users/executives`, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message || data.error || "Failed to fetch executives");
+  }
+
+  return data;
 };
 
 export const deleteLead = async (token: string, id: string) => {

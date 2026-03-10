@@ -14,7 +14,14 @@ import CreateTaskModal from "./components/CreateTaskModal";
 import CreateLeadModal from "./components/CreateLeadModal";
 import BulkImportModal from "./components/BulkImportModal";
 
-import { getLeads, deleteLead, getCompany } from "./intelligenceService";
+import {
+  completeTask,
+  createTask,
+  deleteLead,
+  getCompany,
+  getLeads,
+  getTasks
+} from "./intelligenceService";
 
 const App: React.FC = () => {
 
@@ -24,6 +31,7 @@ const [activeTab,setActiveTab]=useState("dashboard");
 
 const [leads,setLeads]=useState<any[]>([]);
 const [tasks,setTasks]=useState<Task[]>([]);
+const [notifications,setNotifications]=useState<Task[]>([]);
 const [leadFilter,setLeadFilter]=useState<string|null>(null);
 
 const [selectedLead,setSelectedLead]=useState<any|null>(null);
@@ -33,6 +41,21 @@ const [isCreateLeadModalOpen,setIsCreateLeadModalOpen]=useState(false);
 const [isBulkImportModalOpen,setIsBulkImportModalOpen]=useState(false);
 
 const [companyInfo,setCompanyInfo]=useState<{name:string;code:string}|null>(null);
+
+const normalizeTask = (task: any): Task => ({
+id: task?._id || task?.id,
+_id: task?._id,
+title: task?.title || "Untitled Task",
+description: task?.description || "",
+assignedTo: task?.assignedTo || "Unknown",
+dueDate: task?.dueDate || new Date().toISOString(),
+status: (task?.status || TaskStatus.PENDING) as TaskStatus,
+priority: (task?.priority || LeadPriority.MEDIUM) as LeadPriority,
+leadId: task?.leadId?._id || task?.leadId || undefined,
+leadName: task?.leadId?.name || task?.leadName,
+companyId: task?.companyId,
+createdAt: task?.createdAt
+});
 
 
 
@@ -55,6 +78,38 @@ setLeads(Array.isArray(data)?data:[]);
 console.error(error);
 
 setLeads([]);
+
+}
+
+};
+
+
+
+/* ---------------- LOAD TASKS ---------------- */
+
+const loadTasks = async ()=>{
+
+try{
+
+const token=localStorage.getItem("token");
+
+if(!token) return;
+
+const data=await getTasks(token);
+
+setTasks(Array.isArray(data)?data.map(normalizeTask):[]);
+setNotifications(
+Array.isArray(data)
+? data.map(normalizeTask).filter((task:Task)=>task.status===TaskStatus.PENDING)
+: []
+);
+
+}catch(error){
+
+console.error(error);
+
+setTasks([]);
+setNotifications([]);
 
 }
 
@@ -102,6 +157,7 @@ setRole(savedRole);
 setIsAuthenticated(true);
 
 loadLeads();
+loadTasks();
 loadCompanyInfo(savedRole,token);
 
 }
@@ -122,6 +178,7 @@ setIsAuthenticated(true);
 const token=localStorage.getItem("token");
 
 loadLeads();
+loadTasks();
 
 if(token){
 loadCompanyInfo(selectedRole,token);
@@ -142,6 +199,8 @@ localStorage.removeItem("name");
 setIsAuthenticated(false);
 setRole(null);
 setCompanyInfo(null);
+setTasks([]);
+setNotifications([]);
 setActiveTab("dashboard");
 
 };
@@ -233,28 +292,39 @@ setLeads(prev=>prev.filter(l=>l._id!==leadId));
 
 /* ---------------- SAVE TASK ---------------- */
 
-const handleSaveTask=(taskData:Partial<Task>)=>{
+const handleSaveTask=async(taskData:{
+title:string;
+description:string;
+assignedTo?:string;
+dueDate:string;
+leadId?:string;
+priority:LeadPriority;
+})=>{
 
-const newTask:Task={
+const token=localStorage.getItem("token");
 
-id:Math.random().toString(36).substr(2,9),
+if(!token){
+throw new Error("Missing auth token");
+}
 
-title:taskData.title||"Untitled Task",
-description:taskData.description||"",
-assignedTo:taskData.assignedTo||"Unassigned",
-
-dueDate:taskData.dueDate||new Date().toISOString(),
-
-status:taskData.status||TaskStatus.PENDING,
-
-priority:taskData.priority||LeadPriority.MEDIUM,
-
+const payload={
+title:taskData.title,
+description:taskData.description,
+assignedTo:taskData.assignedTo,
+dueDate:taskData.dueDate,
 leadId:taskData.leadId,
-leadName:taskData.leadName
-
+priority:taskData.priority
 };
 
-setTasks(prev=>[newTask,...prev]);
+const response=await createTask(token,payload);
+
+if(!response?.task){
+throw new Error("Failed to create task");
+}
+
+setTasks(prev=>[normalizeTask(response.task),...prev]);
+setNotifications(prev=>[normalizeTask(response.task),...prev]);
+setIsCreateTaskModalOpen(false);
 
 };
 
@@ -262,10 +332,21 @@ setTasks(prev=>[newTask,...prev]);
 
 /* ---------------- COMPLETE TASK ---------------- */
 
-const handleCompleteTask=(id:string)=>{
+const handleCompleteTask=async(id:string)=>{
 
-setTasks(prev=>prev.map(t=>t.id===id?{...t,status:TaskStatus.COMPLETED}:t));
+const token=localStorage.getItem("token");
 
+if(!token)return;
+
+await completeTask(token,id);
+
+setTasks(prev=>prev.filter(task=>(task._id || task.id)!==id));
+setNotifications(prev=>prev.filter(task=>(task._id || task.id)!==id));
+
+};
+
+const handleDismissNotification=(id:string)=>{
+setNotifications(prev=>prev.filter(task=>(task._id || task.id)!==id));
 };
 
 
@@ -294,12 +375,14 @@ return name
 
 };
 
+const formattedUserName = capitalizeName(userName);
+
 const canGoBack = Boolean(selectedLead) || activeTab === "leads" || activeTab === "tasks";
 
 const headerTitle = (() => {
 if (selectedLead || activeTab === "leads") return "Leads";
 if (activeTab === "tasks") return "Tasks";
-return `Welcome back, ${capitalizeName(userName)}.`;
+return `Welcome back, ${formattedUserName}.`;
 })();
 
 const handleBack = () => {
@@ -319,7 +402,14 @@ setActiveTab("dashboard");
 
 return(
 
-<Layout role={userRole} activeTab={activeTab} setActiveTab={setActiveTab} onLogout={handleLogout}>
+<Layout
+role={userRole}
+activeTab={activeTab}
+setActiveTab={setActiveTab}
+onLogout={handleLogout}
+notifications={notifications}
+onDismissNotification={handleDismissNotification}
+>
 
 <div className="flex justify-between items-center mb-8">
 
@@ -415,6 +505,8 @@ filterStatus={leadFilter}
 <TaskList
 tasks={tasks}
 role={userRole}
+userName={formattedUserName}
+onCreateTask={()=>setIsCreateTaskModalOpen(true)}
 onCompleteTask={handleCompleteTask}
 />
 
@@ -456,7 +548,12 @@ onImportSuccess={handleBulkImportSuccess}
 )}
 
 {isCreateTaskModalOpen && (
-<CreateTaskModal leads={leads} onClose={()=>setIsCreateTaskModalOpen(false)} onSave={handleSaveTask}/>
+<CreateTaskModal
+leads={leads}
+role={userRole}
+onClose={()=>setIsCreateTaskModalOpen(false)}
+onSave={handleSaveTask}
+/>
 )}
 
 </Layout>

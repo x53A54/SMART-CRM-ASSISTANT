@@ -6,6 +6,8 @@ require("dotenv").config();
 const authRoutes = require("./routes/auth");
 const companyRoutes = require("./routes/company");
 const leadRoutes = require("./routes/lead");
+const taskRoutes = require("./routes/task");
+const userRoutes = require("./routes/user");
 
 const app = express();
 
@@ -24,6 +26,8 @@ app.use((req, res, next) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/company", companyRoutes);
 app.use("/api/leads", leadRoutes);
+app.use("/api/tasks", taskRoutes);
+app.use("/api/users", userRoutes);
 
 /* TEST ROUTE */
 
